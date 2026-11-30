@@ -23,7 +23,7 @@ Die App ist nicht für Ihr Apple-Team signiert. Richten Sie vor dem ersten Start
 3. Dort die Fähigkeit „Near Field Communication Tag Reading" hinzufügen. Sie muss auch am App-Identifier im Apple-Entwicklerkonto aktiv sein. Die Datei `example/ios/Runner/Runner.entitlements` enthält den dazu passenden Eintrag `TAG` bereits, die `Info.plist` die Kartenkennung und den Nutzungstext.
 4. Das iPhone anschließen, `flutter devices` zeigt die Geräte-ID. Im Verzeichnis `example/` ausführen: `flutter run --release -d <Geräte-ID>`.
 
-Das iPhone braucht iOS 17.0 oder neuer. Die Beispiel-App schaltet Swift Package Manager in ihrer `pubspec.yaml` ein (`flutter` → `config` → `enable-swift-package-manager: true`).
+Die App lässt sich ab iOS 16.0 installieren; der Online-Ausweis funktioniert ab iOS 17.0. Unter iOS 16 zeigt die App `NFC: kein NFC`, und „SDK starten“ protokolliert `start_failed`. Die Beispiel-App schaltet Swift Package Manager in ihrer `pubspec.yaml` ein (`flutter` → `config` → `enable-swift-package-manager: true`).
 
 Hinweis zum Bauen am 24.11.2026: Mit Flutter 3.41.7 und Xcode 27.2 schlägt `flutter build ios --simulator` fehl (Flutters Aufruf `lipo -verify_arch` wird abgelehnt), auch für eine leere App. Starts auf einen konkreten Simulator oder ein Gerät (`flutter run -d <Geräte-ID>`) funktionieren.
 

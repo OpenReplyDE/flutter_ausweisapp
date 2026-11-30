@@ -22,12 +22,12 @@ This flow has been run on an iPhone with a real ID card against a production ser
 | --- | --- |
 | Flutter | 3.41 or newer (Dart 3.11) |
 | Android | `minSdk` 28 (Android 9), devices with extended-length NFC |
-| iOS | deployment target 17.0, Swift Package Manager enabled for the app, NFC entitlement |
+| iOS | deployment target 16.0 (the eID works from iOS 17.0), Swift Package Manager enabled for the app, NFC entitlement |
 | Login | the login page runs in a web view that the app controls |
 
 Two of these are decisions for the product, not just settings:
 
-- **iOS 17.** The SDK does not run on older versions. If the app supports older versions today, it has to raise its minimum version.
+- **iOS 17.** The SDK does not run on older versions. An app with deployment target 16.0 keeps running on iOS 16, but it cannot offer the eID there: `AusweisAppNfc.status()` returns `unsupported`. The app then offers its other login methods. Whether this works on a real iPhone with iOS 16 is not yet tested; see the README, section "iOS setup".
 - **Web view instead of the system browser.** Login libraries that open the system browser (`ASWebAuthenticationSession` on iOS, Custom Tabs on Android) do not let the app see the eID client link. The login has to run in a web view such as `webview_flutter`, and the app handles the redirect and the token exchange itself.
 
 ## 1. Add the dependency
@@ -49,7 +49,7 @@ The repository is public, so build machines need no access setup. Pin a tag rath
 Follow the sections "Android setup" and "iOS setup" in the [README](../README.md). In short:
 
 - Android: `minSdk = 28`; an own `Application` class skips its initialization in the process whose name ends in `ausweisapp2_service`.
-- iOS: enable Swift Package Manager in the app's `pubspec.yaml`, deployment target 17.0, NFC entitlement `TAG`, and the two `Info.plist` entries.
+- iOS: enable Swift Package Manager in the app's `pubspec.yaml`, deployment target 16.0 or newer, NFC entitlement `TAG`, and the two `Info.plist` entries.
 
 Plugins of the app that do not offer a Swift package yet keep being integrated through CocoaPods.
 

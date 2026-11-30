@@ -4,7 +4,7 @@ English version: [README.md](README.md)
 
 `flutter_ausweisapp` bindet das AusweisApp-SDK von Governikus (Version 2.6.3) in Flutter-Apps für Android und iOS ein. Damit kann sich eine Nutzerin oder ein Nutzer mit dem Online-Ausweis authentisieren, ohne die App zu verlassen: Das SDK liest die Karte per NFC, die App zeigt alle Dialoge (PIN, CAN, PUK, Zugriffsrechte) auf ihren eigenen Screens. Das Plugin bringt keine Oberfläche mit. Es reicht die JSON-Kommandos und -Nachrichten des SDK an Dart durch und stellt sie als typisierte Methoden und als Ereignis-Stream bereit.
 
-**Stand der Gerätetests.** Unter iOS ist das Plugin auf einem iPhone 16 Pro mit iOS 27.2.1 und einem echten Personalausweis geprüft, einschließlich einer vollständigen Anmeldung gegen einen Produktivdienst; die Ergebnisse stehen in `docs/geraetetest.md`. **Unter Android ist echtes NFC noch ungetestet:** Emulator und Simulator haben kein NFC, und die Simulator-Karte des SDK umgeht das Lesen der Karte vollständig. Alles, was unter Android NFC berührt, gilt erst als geprüft, wenn die Prüfliste dort auf einem echten Gerät durchlaufen wurde. Die mit Version 0.2.0 ergänzten Funktionen (NFC-Status und NFC-Einstellungen) sind auf demselben iPhone bestätigt; unter Android sind sie noch auf keinem Gerät gelaufen.
+**Stand der Gerätetests.** Unter iOS ist das Plugin auf einem iPhone 16 Pro mit iOS 27.2.1 und einem echten Personalausweis geprüft, einschließlich einer vollständigen Anmeldung gegen einen Produktivdienst; die Ergebnisse stehen in `docs/geraetetest.md`. **Unter Android ist echtes NFC noch ungetestet:** Emulator und Simulator haben kein NFC, und die Simulator-Karte des SDK umgeht das Lesen der Karte vollständig. Alles, was unter Android NFC berührt, gilt erst als geprüft, wenn die Prüfliste dort auf einem echten Gerät durchlaufen wurde. Die mit Version 0.2.0 ergänzten Funktionen (NFC-Status und NFC-Einstellungen) sind auf demselben iPhone bestätigt; unter Android sind sie noch auf keinem Gerät gelaufen. **iOS 16, unterstützt seit Version 0.3.0, ist noch auf keinem Gerät gelaufen** (siehe [Einrichtung iOS](#einrichtung-ios)).
 
 ## Inhalt
 
@@ -100,7 +100,7 @@ const AusweisAppNfc nfc = MethodChannelAusweisAppNfc();
 
 switch (await nfc.status()) {
   case NfcStatus.unsupported:
-    showNoNfc(); // das Gerät kann den Ausweis nicht lesen
+    showNoNfc(); // das Gerät kann den Ausweis nicht lesen, oder es läuft iOS 16
   case NfcStatus.disabled:
     showNfcSwitchedOff(); // mit einem Knopf, der nfc.openSettings() aufruft
   case NfcStatus.available:
@@ -108,7 +108,7 @@ switch (await nfc.status()) {
 }
 ```
 
-`NfcStatus.disabled` kommt nur unter Android vor. Dort öffnet `openSettings()` die NFC-Einstellungen des Systems und gibt `true` zurück. iOS hat keine solche Einstellung: Der Aufruf tut dort nichts und gibt `false` zurück, ohne Fehler. Siehe [Plattformunterschiede](#plattformunterschiede).
+Unter iOS 16 gibt `status()` `unsupported` zurück, weil das SDK iOS 17 braucht; siehe [Einrichtung iOS](#einrichtung-ios). `NfcStatus.disabled` kommt nur unter Android vor. Dort öffnet `openSettings()` die NFC-Einstellungen des Systems und gibt `true` zurück. iOS hat keine solche Einstellung: Der Aufruf tut dort nichts und gibt `false` zurück, ohne Fehler. Siehe [Plattformunterschiede](#plattformunterschiede).
 
 Der Status wird bei jedem Aufruf neu gelesen, Benachrichtigungen über Änderungen gibt es nicht. Fragen Sie erneut ab, wenn die App in den Vordergrund zurückkehrt (`AppLifecycleState.resumed`), zum Beispiel nach der Rückkehr aus den Einstellungen.
 
@@ -188,7 +188,11 @@ Das Plugin bindet den SDK-Dienst selbst. Die Berechtigung `android.permission.NF
    ```
 
    Plugins Ihrer App, die noch kein Swift Package anbieten, bindet Flutter weiterhin über CocoaPods ein. Die Umstellung muss nicht in einem Schritt erfolgen.
-2. **Mindestversion iOS 17.0.** Setzen Sie das Deployment Target der App auf mindestens 17.0.
+2. **Mindestversion iOS 16.0; der Online-Ausweis funktioniert ab iOS 17.0.** Setzen Sie das Deployment Target der App auf mindestens 16.0. Das SDK selbst braucht iOS 17. Unter iOS 16 startet und läuft die App wie gewohnt, aber das Plugin bietet den Online-Ausweis nicht an: `AusweisAppNfc.status()` gibt `unsupported` zurück, und `start()` scheitert mit `AusweisAppStartException` (Code `start_failed`, „The AusweisApp SDK needs iOS 17 or newer.“). Fragen Sie `status()` ab, bevor Sie den Online-Ausweis anbieten, dann braucht die App keine eigene Prüfung der iOS-Version.
+
+   So funktioniert das: Das Binary des SDK nutzt Funktionen der Systembibliotheken, die es unter iOS 16 nicht gibt. Eine App, die es beim Start lädt, würde unter iOS 16 gar nicht erst starten. Das Framework ist deshalb in die App eingebettet, aber das Plugin öffnet es erst, wenn `start()` unter iOS 17 oder neuer aufgerufen wird. Dafür gibt das Swift Package des Plugins beim Linken der App das Linker-Flag `-dead_strip_dylibs` mit. Es streicht jede Bibliothek aus der Startliste der App, deren Symbole die App nicht nutzt. Das betrifft `AusweisApp2.framework` und im seltenen Fall auch ein anderes Framework, das die App nur wegen seiner Wirkung beim Laden einbettet. Hat Ihre App ein solches Framework, halten Sie es mit `-Xlinker -needed_framework -Xlinker <Name>` in den `OTHER_LDFLAGS` der App. `otool -L` auf die gebaute App zeigt, welche Bibliotheken sie beim Start lädt.
+
+   Stand: Unter iOS 16 ist das Plugin nur im Build geprüft. Ein iPhone mit iOS 16 und ein Upload einer App mit Deployment Target 16.0 zu App Store Connect stehen noch aus; Xcode 27.2 bietet keinen iOS-16-Simulator.
 3. **NFC-Entitlement.** Die App braucht in ihrer `Runner.entitlements` den Eintrag `com.apple.developer.nfc.readersession.formats` mit dem Wert `TAG`. Dazu muss die Fähigkeit „Near Field Communication Tag Reading" am App-Identifier im Apple-Entwicklerkonto aktiv sein.
 4. **Zwei Einträge in der `Info.plist`.**
 
@@ -215,7 +219,7 @@ Bekannte Einschränkung beim Bauen: Mit Flutter 3.41.7 und Xcode 27.2 schlägt `
 | `interrupt()` (schließt den NFC-Dialog) | sendet nichts | wirkt |
 | Ereignis `Disconnected` (Verbindung zum SDK verloren) | wird gemeldet | wird nicht gemeldet |
 | NFC-Dialog | – | zeigt iOS selbst; seine Texte kommen über `userInfoMessages` |
-| `AusweisAppNfc.status()` | `unsupported` (kein NFC-Adapter), `disabled` (NFC ausgeschaltet) oder `available` | `unsupported` oder `available`, je nachdem, ob das Gerät Tags lesen kann; nie `disabled`, weil sich NFC nicht ausschalten lässt |
+| `AusweisAppNfc.status()` | `unsupported` (kein NFC-Adapter), `disabled` (NFC ausgeschaltet) oder `available` | `unsupported` oder `available`, je nachdem, ob das Gerät Tags lesen kann; unter iOS 16 immer `unsupported`; nie `disabled`, weil sich NFC nicht ausschalten lässt |
 | `AusweisAppNfc.openSettings()` | öffnet die NFC-Einstellungen des Systems und gibt `true` zurück; `false`, wenn das Gerät keinen solchen Screen anbietet | tut nichts und gibt `false` zurück, ohne Fehler; iOS hat keine NFC-Einstellung |
 | Ausweis wird während des Lesens weggezogen | auf einem Gerät noch ungeprüft | kein `Paused`; der Ablauf endet mit `AuthenticationCompleted` ohne Erfolg, und die Anmeldung muss neu beginnen (auf einem iPhone beobachtet) |
 
@@ -227,7 +231,7 @@ Besonderheiten unter Android:
 ## Lebenszyklus und Fehler
 
 - **Nur ein `AusweisApp` zur gleichen Zeit.** Das SDK existiert einmal pro Prozess. Zwei Objekte, die gleichzeitig arbeiten, werden nicht unterstützt. Ereignisse erhält immer das Objekt, das zuletzt `start()` aufgerufen hat. Der übliche Wechsel zwischen zwei Screens funktioniert trotzdem: Hat der neue Screen bei seinem `AusweisApp` schon `start()` aufgerufen, wenn der alte Screen `dispose()` aufruft, stoppt das alte Objekt das SDK des neuen nicht.
-- `start()` hat eine Frist von standardmäßig 15 Sekunden und wirft `AusweisAppStartException` (Codes `start_failed`, `timeout`, `api_level`). Der erste Schritt von `start()` stellt das API-Level 3 ein.
+- `start()` hat eine Frist von standardmäßig 15 Sekunden und wirft `AusweisAppStartException` (Codes `start_failed`, `timeout`, `api_level`). Unter iOS 16 scheitert es sofort mit `start_failed`. Der erste Schritt von `start()` stellt das API-Level 3 ein.
 - `stop()` wartet höchstens 15 Sekunden und wirft sonst `AusweisAppTransportException` (Code `timeout`). Läuft noch ein Stoppen, zum Beispiel nach einem gescheiterten `start()`, wartet `stop()` auf dieses.
 - `dispose()` löst das Stoppen aus, wartet aber nicht darauf. Das ist für `State.dispose()` gedacht, das nicht warten kann. Ein neues `AusweisApp`, das danach startet, wartet selbst, bis dieses Stoppen beendet ist.
 - Kommandos bei nicht laufendem SDK werfen `AusweisAppNotRunningException`. Meldet das SDK selbst bei einem Kommando, dass es nicht läuft, wirft das Kommando ebenfalls `AusweisAppNotRunningException`; `isRunning` steht danach auf `false`, und `start()` startet das SDK neu. Transportfehler beim Senden werfen `AusweisAppTransportException`.

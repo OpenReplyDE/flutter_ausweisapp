@@ -23,7 +23,7 @@ The app is not signed for your Apple team. Before the first launch, set up the f
 3. Add the capability "Near Field Communication Tag Reading" there. It must also be enabled for the app identifier in the Apple developer account. The file `example/ios/Runner/Runner.entitlements` already contains the matching entry `TAG`, and the `Info.plist` the card identifier and the usage text.
 4. Connect the iPhone; `flutter devices` shows the device ID. In the `example/` directory, run: `flutter run --release -d <device ID>`.
 
-The iPhone needs iOS 17.0 or newer. The example app enables Swift Package Manager in its `pubspec.yaml` (`flutter` → `config` → `enable-swift-package-manager: true`).
+The app installs from iOS 16.0; the eID works from iOS 17.0. On iOS 16, the app shows `NFC: kein NFC` (no NFC), and "SDK starten" (start the SDK) logs `start_failed`. The example app enables Swift Package Manager in its `pubspec.yaml` (`flutter` → `config` → `enable-swift-package-manager: true`).
 
 Note on building on November 24, 2026: with Flutter 3.41.7 and Xcode 27.2, `flutter build ios --simulator` fails (Flutter's call to `lipo -verify_arch` is rejected), even for an empty app. Starts on a specific simulator or a device (`flutter run -d <device ID>`) work.
 

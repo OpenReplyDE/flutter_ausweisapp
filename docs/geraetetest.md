@@ -6,7 +6,7 @@ Diese Liste führen Sie auf echten Geräten mit der Beispiel-App aus `example/` 
 
 ## Voraussetzungen
 
-- Apple-Entwicklerteam mit NFC-Berechtigung (die Fähigkeit „Near Field Communication Tag Reading" am App-Identifier), ein NFC-fähiges iPhone mit iOS 17.0 oder neuer.
+- Apple-Entwicklerteam mit NFC-Berechtigung (die Fähigkeit „Near Field Communication Tag Reading" am App-Identifier), ein NFC-fähiges iPhone mit iOS 17.0 oder neuer. Für den Abschnitt „iOS 16“ ein iPhone mit iOS 16.
 - Ein Android-Gerät mit Extended-Length-NFC, Android 9 (API 28) oder neuer.
 - Ein Personalausweis oder eine Testkarte mit bekannter PIN, CAN und PUK. Am voreingestellten Governikus-Testdienst gelingt die Authentisierung nur mit einer Testkarte: Ein echter Personalausweis wird gelesen und die PIN angenommen, danach endet der Ablauf mit `AuthenticationCompleted (isSuccess: false, reason: Process_Certificates_From_Eac2_Cvc_Chain_Missing)`, weil der Testdienst Test-Zertifikate verwendet (so beobachtet am 25.11.2026). Alle Zeilen bis zur PIN-Eingabe lassen sich trotzdem mit einem echten Ausweis prüfen. Für den Test „PIN-Änderung mit Transport-PIN" brauchen Sie eine Karte mit fünfstelliger Transport-PIN.
 - Netzzugriff auf den Governikus-Testdienst.
@@ -95,3 +95,14 @@ Im Abschnitt „PIN, CAN, PUK" der Beispiel-App steht der Schalter „NFC-Dialog
 Die Zeilen „NFC ausgeschaltet“, „Gerät ohne NFC“ und „Bildschirm drehen“ gibt es nur für Android: Ein iPhone hat keinen NFC-Schalter in den Systemeinstellungen, jedes iPhone mit iOS 17 kann NFC-Tags lesen, und das Drehen des Bildschirms wird nur unter Android geprüft.
 
 Die drei Zeilen zum NFC-Status, zu den NFC-Einstellungen und zur fehlenden Netzverbindung sind auf einem iPhone bestätigt (siehe Tabelle). Ohne Gerät ist nur so viel geprüft: Auf einem iOS-Simulator liefert der Integrationstest `example/integration_test/nfc_test.dart` den Status `unsupported` und für die Einstellungen `false` (26.11.2026). Unter Android ist der neue Code mit der Beispiel-App kompiliert, aber nicht gelaufen; der vorhandene Emulator hatte zu wenig Speicher, um die Test-App zu installieren.
+
+## iOS 16
+
+Nur, wenn ein iPhone mit iOS 16 zur Hand ist. Ab Version 0.3.0 lässt sich die App unter iOS 16 installieren, das Plugin bietet dort aber den Online-Ausweis nicht an, weil das SDK iOS 17 braucht. Diese Zeilen prüfen, dass die App trotzdem läuft. Ohne Gerät ist nur der Build geprüft: Eine App mit Deployment Target 16.0 lädt `AusweisApp2.framework` nicht beim Start, und auf einem iOS-26.5-Simulator laufen die Integrationstests mit dem zur Laufzeit geöffneten SDK durch (30.11.2026). Xcode 27.2 bietet keinen iOS-16-Simulator.
+
+| Schritt | Erwartetes Ereignis | Ergebnis |
+| --- | --- | --- |
+| Start der App: die Beispiel-App mit `flutter run --release -d <Geräte-ID>` installieren und öffnen. | Die App öffnet sich und zeigt „SDK gestoppt“. | |
+| NFC-Status: die Zeile im Abschnitt „NFC“ ablesen, dann „NFC-Status abfragen“ tippen. | Die Zeile zeigt `NFC: kein NFC`, das Protokoll `NFC-Status: kein NFC (unsupported)`. | |
+| SDK-Start: „SDK starten“ tippen. | Das Protokoll zeigt `Fehler bei Start: AusweisAppStartException(start_failed): The AusweisApp SDK needs iOS 17 or newer.`; „SDK gestoppt“ bleibt, und kein NFC-Dialog erscheint. | |
+| Anmeldung im Browser: im Abschnitt „Anmeldung im Browser“ eine Anmeldeadresse eintragen und „Im Browser anmelden“ tippen. | Die Seite lädt in der Web-Ansicht; die Teile der App ohne Online-Ausweis funktionieren weiter. | |

@@ -22,12 +22,12 @@ Dieser Ablauf ist auf einem iPhone mit einem echten Personalausweis gegen einen 
 | --- | --- |
 | Flutter | 3.41 oder neuer (Dart 3.11) |
 | Android | `minSdk` 28 (Android 9), Geräte mit Extended-Length-NFC |
-| iOS | Deployment Target 17.0, Swift Package Manager für die App eingeschaltet, NFC-Entitlement |
+| iOS | Deployment Target 16.0 (der Online-Ausweis funktioniert ab iOS 17.0), Swift Package Manager für die App eingeschaltet, NFC-Entitlement |
 | Login | die Login-Seite läuft in einer Web-Ansicht, die die App steuert |
 
 Zwei davon sind Entscheidungen für das Produkt, nicht nur Einstellungen:
 
-- **iOS 17.** Das SDK läuft auf älteren Versionen nicht. Unterstützt die App heute ältere Versionen, muss sie ihre Mindestversion anheben.
+- **iOS 17.** Das SDK läuft auf älteren Versionen nicht. Eine App mit Deployment Target 16.0 läuft unter iOS 16 weiter, kann dort aber den Online-Ausweis nicht anbieten: `AusweisAppNfc.status()` gibt `unsupported` zurück. Die App bietet dann ihre anderen Anmeldewege an. Ob das auf einem echten iPhone mit iOS 16 funktioniert, ist noch ungeprüft; siehe README, Abschnitt „Einrichtung iOS“.
 - **Web-Ansicht statt Systembrowser.** Login-Bibliotheken, die den Systembrowser öffnen (`ASWebAuthenticationSession` unter iOS, Custom Tabs unter Android), lassen die App den eID-Client-Link nicht sehen. Der Login muss in einer Web-Ansicht wie `webview_flutter` laufen, und die App übernimmt die Weiterleitung und den Token-Tausch selbst.
 
 ## 1. Abhängigkeit eintragen
@@ -49,7 +49,7 @@ Das Repository ist öffentlich; Build-Rechner brauchen dafür keinen eingerichte
 Folgen Sie den Abschnitten „Einrichtung Android“ und „Einrichtung iOS“ in der [README](../README.de.md). In Kürze:
 
 - Android: `minSdk = 28`; eine eigene `Application`-Klasse überspringt ihre Initialisierung in dem Prozess, dessen Name auf `ausweisapp2_service` endet.
-- iOS: Swift Package Manager in der `pubspec.yaml` der App einschalten, Deployment Target 17.0, NFC-Entitlement `TAG` und die beiden `Info.plist`-Einträge.
+- iOS: Swift Package Manager in der `pubspec.yaml` der App einschalten, Deployment Target 16.0 oder neuer, NFC-Entitlement `TAG` und die beiden `Info.plist`-Einträge.
 
 Plugins der App, die noch kein Swift Package anbieten, bindet Flutter weiterhin über CocoaPods ein.
 
