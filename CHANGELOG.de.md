@@ -2,6 +2,12 @@
 
 English version: [CHANGELOG.md](CHANGELOG.md)
 
+## 0.3.1
+
+Die Datei `LICENSE` beginnt jetzt mit dem Urheberrechtshinweis. Der Code des Plugins bleibt unverändert.
+
+- Über dem Lizenztext nennt `LICENSE` das Plugin, den Rechteinhaber Open Reply GmbH, die Lizenz (EUPL 1.2) und die Adresse des Quellcodes. Die Lizenzliste einer App übernimmt die Datei unverändert aus dem Build, deshalb zeigt der Eintrag des Plugins jetzt diese Zeilen. Die Lizenzseite von Flutter (`showLicensePage`) bekommt sie mit dem nächsten Build; eine App, die eine aus dem Build erzeugte Liste in ihrem Repository ablegt, muss sie neu erzeugen.
+
 ## 0.3.0
 
 Apps mit iOS 16 als Mindestversion können das Plugin jetzt einbinden. Der Online-Ausweis funktioniert weiterhin erst ab iOS 17, weil das SDK es braucht; unter iOS 16 meldet das Plugin ihn als nicht verfügbar. Unter Android und unter iOS 17 oder neuer ändert sich für die App nichts.

@@ -2,6 +2,12 @@
 
 Deutsche Fassung: [CHANGELOG.de.md](CHANGELOG.de.md)
 
+## 0.3.1
+
+The file `LICENSE` now starts with the copyright notice. The plugin's code is unchanged.
+
+- Above the license text, `LICENSE` names the plugin, the copyright holder Open Reply GmbH, the license (EUPL 1.2) and the address of the source code. An app's license list takes the file as it is from the build, so the plugin's entry now shows these lines. Flutter's own license page (`showLicensePage`) gets them with the next build; an app that keeps a list generated from the build in its repository has to generate it again.
+
 ## 0.3.0
 
 Apps with iOS 16 as their minimum version can now include the plugin. The eID still works only from iOS 17, because the SDK needs it; on iOS 16, the plugin reports it as unavailable. On Android and on iOS 17 or newer, nothing changes for the app.
