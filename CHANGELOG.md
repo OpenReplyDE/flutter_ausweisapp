@@ -2,6 +2,17 @@
 
 Deutsche Fassung: [CHANGELOG.de.md](CHANGELOG.de.md)
 
+## 0.3.0
+
+Apps with iOS 16 as their minimum version can now include the plugin. The eID still works only from iOS 17, because the SDK needs it; on iOS 16, the plugin reports it as unavailable. On Android and on iOS 17 or newer, nothing changes for the app.
+
+- The plugin's Swift package requires iOS 16.0 instead of 17.0.
+- On iOS 16, `AusweisAppNfc.status()` returns `unsupported`, and `start()` fails with `AusweisAppStartException` (code `start_failed`, "The AusweisApp SDK needs iOS 17 or newer.").
+- The SDK's binary uses functions of the system libraries that iOS 16 lacks, so an app that loads it at launch would not start on iOS 16. The app therefore no longer loads the SDK at launch: the framework stays embedded, and the plugin opens it at runtime with the first `start()` on iOS 17 or newer. For this, the Swift package adds the linker flag `-dead_strip_dylibs` to the app's linking; the README, section "iOS setup", describes what this means for other frameworks of the app.
+- The example app's deployment target is 16.0.
+
+Checked: an app with deployment target 16.0 builds and does not load `AusweisApp2.framework` at launch. On an iOS 26.5 simulator, the integration tests for the transport, the NFC state and an authentication with the simulator card pass with the SDK opened at runtime. Not yet checked: an iPhone with iOS 16 (Xcode 27.2 offers no iOS 16 simulator), an upload of an app with deployment target 16.0 to App Store Connect, and the changed loading of the SDK on an iPhone with iOS 17 or newer; see `docs/device-test.md`.
+
 ## 0.2.1
 
 For logins that check the browser or continue in another app, such as ELSTER with ElsterSecure. Only the example app and the documentation change; the plugin itself is unchanged.

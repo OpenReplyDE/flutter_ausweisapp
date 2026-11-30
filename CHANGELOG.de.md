@@ -2,6 +2,17 @@
 
 English version: [CHANGELOG.md](CHANGELOG.md)
 
+## 0.3.0
+
+Apps mit iOS 16 als Mindestversion können das Plugin jetzt einbinden. Der Online-Ausweis funktioniert weiterhin erst ab iOS 17, weil das SDK es braucht; unter iOS 16 meldet das Plugin ihn als nicht verfügbar. Unter Android und unter iOS 17 oder neuer ändert sich für die App nichts.
+
+- Das Swift Package des Plugins verlangt iOS 16.0 statt 17.0.
+- Unter iOS 16 gibt `AusweisAppNfc.status()` `unsupported` zurück, und `start()` scheitert mit `AusweisAppStartException` (Code `start_failed`, „The AusweisApp SDK needs iOS 17 or newer.“).
+- Das Binary des SDK nutzt Funktionen der Systembibliotheken, die es unter iOS 16 nicht gibt; eine App, die es beim Start lädt, würde unter iOS 16 nicht starten. Die App lädt das SDK deshalb nicht mehr beim Start: Das Framework bleibt eingebettet, und das Plugin öffnet es zur Laufzeit beim ersten `start()` unter iOS 17 oder neuer. Dafür gibt das Swift Package beim Linken der App das Linker-Flag `-dead_strip_dylibs` mit; was das für andere Frameworks der App bedeutet, beschreibt die README im Abschnitt „Einrichtung iOS“.
+- Das Deployment Target der Beispiel-App ist 16.0.
+
+Geprüft: Eine App mit Deployment Target 16.0 lässt sich bauen und lädt `AusweisApp2.framework` nicht beim Start. Auf einem iOS-26.5-Simulator laufen die Integrationstests für den Transport, den NFC-Status und eine Authentisierung mit der Simulator-Karte mit dem zur Laufzeit geöffneten SDK durch. Noch nicht geprüft: ein iPhone mit iOS 16 (Xcode 27.2 bietet keinen iOS-16-Simulator), ein Upload einer App mit Deployment Target 16.0 zu App Store Connect und das geänderte Laden des SDK auf einem iPhone mit iOS 17 oder neuer; siehe `docs/geraetetest.md`.
+
 ## 0.2.1
 
 Für Logins, die den Browser prüfen oder in einer anderen App weiterlaufen, zum Beispiel ELSTER mit ElsterSecure. Es ändern sich nur die Beispiel-App und die Dokumentation; das Plugin selbst bleibt unverändert.
