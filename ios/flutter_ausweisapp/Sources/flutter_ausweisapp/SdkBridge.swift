@@ -1,4 +1,3 @@
-import AusweisApp2
 import Foundation
 
 /// A failure with a channel error code and a fixed text that never contains a command.
@@ -8,6 +7,10 @@ struct SdkError: Error {
 
   static let startFailed = SdkError(
     code: "start_failed", message: "The AusweisApp SDK could not be started.")
+  static let unsupportedSystem = SdkError(
+    code: "start_failed", message: "The AusweisApp SDK needs iOS 17 or newer.")
+  static let notLoaded = SdkError(
+    code: "start_failed", message: "The AusweisApp SDK could not be loaded.")
   static let startedElsewhere = SdkError(
     code: "start_failed", message: "The AusweisApp SDK is already running outside this plugin.")
   static let startCancelled = SdkError(
@@ -22,6 +25,8 @@ protocol SdkBridgeDelegate: AnyObject {
 }
 
 /// Starts and stops the AusweisApp SDK through its C API and hands commands to it.
+/// The C API comes from `SdkLibrary`, which is `nil` before iOS 17; then every
+/// start fails and the SDK never runs.
 ///
 /// The SDK runs once per process and its C callback cannot capture context,
 /// hence the single shared instance. Every member must be used on the main
@@ -52,7 +57,7 @@ final class SdkBridge {
   /// Whether the SDK accepts commands.
   var isRunning: Bool {
     dispatchPrecondition(condition: .onQueue(.main))
-    return state == .ready && ausweisapp_is_running()
+    return state == .ready && SdkLibrary.shared?.isRunning() == true
   }
 
   /// Starts the SDK. `completion` is called once the SDK is ready or the
@@ -89,7 +94,7 @@ final class SdkBridge {
       state = .stopping
       DispatchQueue.global(qos: .userInitiated).async {
         // Blocks until the SDK thread has ended.
-        ausweisapp_shutdown()
+        SdkLibrary.shared?.shutdown()
         DispatchQueue.main.async { self.handleShutdownFinished() }
       }
     }
@@ -99,18 +104,22 @@ final class SdkBridge {
   func send(_ json: String) -> Result<Void, SdkError> {
     dispatchPrecondition(condition: .onQueue(.main))
     guard isRunning else { return .failure(.notRunning) }
-    json.withCString { ausweisapp_send($0) }
+    json.withCString { SdkLibrary.shared?.send($0) }
     return .success(())
   }
 
   private func initialize() {
-    if ausweisapp_init(sdkCallback, nil) {
+    guard let sdk = SdkLibrary.shared else {
+      finishStarts(.failure(SdkLibrary.systemSupported ? .notLoaded : .unsupportedSystem))
+      return
+    }
+    if sdk.initialize(sdkCallback, nil) {
       state = .starting
       return
     }
     // The state is stopped, so a running SDK was started outside this plugin
     // and its messages would never reach this callback.
-    finishStarts(.failure(ausweisapp_is_running() ? .startedElsewhere : .startFailed))
+    finishStarts(.failure(sdk.isRunning() ? .startedElsewhere : .startFailed))
   }
 
   fileprivate func handleReady() {

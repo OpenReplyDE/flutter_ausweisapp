@@ -5,7 +5,9 @@ import PackageDescription
 
 let package = Package(
     name: "flutter_ausweisapp",
-    platforms: [.iOS("17.0")],
+    // The SDK itself needs iOS 17. On iOS 16, apps start and the plugin
+    // reports the SDK as unavailable (see SdkLibrary.swift).
+    platforms: [.iOS("16.0")],
     products: [
         .library(name: "flutter-ausweisapp", targets: ["flutter_ausweisapp"])
     ],
@@ -26,6 +28,13 @@ let package = Package(
                 // If you have other resources that need to be bundled with your plugin, refer to
                 // the following instructions to add them:
                 // https://developer.apple.com/documentation/xcode/bundling-resources-with-a-swift-package
+            ],
+            linkerSettings: [
+                // The framework is embedded in the app, but the plugin opens it
+                // only at runtime and uses none of its symbols. This flag drops
+                // it from the libraries the app loads at launch; on iOS 16 that
+                // load would end the launch.
+                .unsafeFlags(["-Xlinker", "-dead_strip_dylibs"])
             ]
         )
     ]

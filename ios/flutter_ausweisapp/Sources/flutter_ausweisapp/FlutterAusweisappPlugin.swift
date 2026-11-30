@@ -56,8 +56,10 @@ public class FlutterAusweisappPlugin: NSObject, FlutterPlugin, FlutterStreamHand
     case "isRunning":
       result(bridge.isRunning)
     case "nfcStatus":
-      // NFC cannot be switched off on iOS, so there is no "disabled".
-      result(NFCTagReaderSession.readingAvailable ? "available" : "unsupported")
+      // NFC cannot be switched off on iOS, so there is no "disabled". Before
+      // iOS 17 the SDK cannot run, so no ID card can be read either.
+      let readable = SdkLibrary.systemSupported && NFCTagReaderSession.readingAvailable
+      result(readable ? "available" : "unsupported")
     case "openNfcSettings":
       // iOS has no NFC setting; false tells Dart that nothing was opened.
       result(false)

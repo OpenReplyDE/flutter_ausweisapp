@@ -76,7 +76,8 @@ class AusweisApp {
   /// answer. Concurrent calls share one start; a call while running returns
   /// at once. Throws [AusweisAppStartException] with code `start_failed`,
   /// `timeout` or `api_level`; the transport is stopped again then, and the
-  /// next start waits for that stop within its own [timeout].
+  /// next start waits for that stop within its own [timeout]. On iOS 16 it
+  /// fails at once with `start_failed`, because the SDK needs iOS 17.
   /// Throws [StateError] after [dispose].
   Future<void> start({Duration timeout = const Duration(seconds: 15)}) {
     if (_disposed) {

@@ -3,7 +3,8 @@ library;
 
 /// Whether the device can read an ID card over NFC right now.
 enum NfcStatus {
-  /// The device has no NFC, or cannot read tags with it.
+  /// The device has no NFC, or cannot read tags with it. Also on iOS 16,
+  /// because the SDK needs iOS 17.
   unsupported,
 
   /// The device has NFC, but it is switched off in the system settings.
@@ -30,7 +31,8 @@ abstract interface class AusweisAppNfc {
   /// Android: [NfcStatus.unsupported] without an NFC adapter,
   /// [NfcStatus.disabled] while NFC is switched off, else
   /// [NfcStatus.available]. iOS: [NfcStatus.available] if the device can
-  /// read tags, else [NfcStatus.unsupported]; never [NfcStatus.disabled].
+  /// read tags and runs iOS 17 or newer, which the SDK needs, else
+  /// [NfcStatus.unsupported]; never [NfcStatus.disabled].
   Future<NfcStatus> status();
 
   /// Opens the NFC settings of the system. Returns whether they were opened.
