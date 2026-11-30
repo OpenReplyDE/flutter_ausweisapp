@@ -2,6 +2,12 @@
 
 Deutsche Fassung: [CHANGELOG.de.md](CHANGELOG.de.md)
 
+## 0.3.2
+
+GitHub recognises the license of the repository as EUPL 1.2 again. The plugin's code is unchanged.
+
+- The notice at the top of `LICENSE` is a single line: "Copyright © 2026 Open Reply GmbH. Licensed under the EUPL 1.2. Source code:" and the address of the repository. With the four lines of 0.3.1, GitHub showed the license as "Other", because its detection removes only copyright lines and the title at the start of the file. An app's license list shows the same information as with 0.3.1, now on one line.
+
 ## 0.3.1
 
 The file `LICENSE` now starts with the copyright notice. The plugin's code is unchanged.
