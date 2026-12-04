@@ -293,7 +293,14 @@ Auf einem iPhone 16 Pro mit iOS 27.2.1 beobachtet:
 - Wird der Ausweis während des Lesens weggezogen, scheitert der Ablauf (`AuthenticationCompleted` ohne Erfolg). Der Login muss neu beginnen.
 - Die Texte des Dialogs kommen über den Parameter `userInfoMessages` von `startAuthentication`.
 
-Unter Android gibt es keinen Systemdialog; die App zeigt ihren eigenen Hinweis, solange der Ausweis gelesen wird. Android ist auf echter Hardware noch nicht getestet.
+## Verhalten unter Android, das Sie einplanen müssen
+
+Unter Android gibt es keinen Systemdialog; die App zeigt ihren eigenen Hinweis, solange der Ausweis gelesen wird. Auf einem Pixel 5 mit Android 14 beobachtet:
+
+- Die App bleibt während des ganzen Ablaufs bedienbar, auch während das SDK auf den Ausweis wartet. Ihr eigener Abbrechen-Knopf sendet `eid.cancel()`, und die App erhält `AuthenticationCompleted` mit `reason: User_Cancelled`.
+- Fehlt der Ausweis beim Senden der PIN oder geht die Verbindung beim Auflegen verloren, fragt das SDK mit `InsertCardRequested` erneut und setzt von selbst fort, sobald der Ausweis wieder aufliegt. Die App zeigt dann wieder ihren Hinweis zum Ausweis; `Paused` kam nicht vor.
+- Bei ausgeschaltetem NFC meldet das SDK nichts Eigenes und wartet nach `InsertCardRequested` weiter. Fragen Sie `nfc.status()` vor dem Scan ab und erneut, wenn die App in den Vordergrund zurückkehrt.
+- Das Plugin liest den Ausweis nur, solange die App im Vordergrund ist. Verlässt die Nutzerin oder der Nutzer die App bei `InsertCardRequested` und kehrt zurück, wird der Ausweis wie gewohnt gelesen.
 
 ## Testen
 
@@ -307,4 +314,4 @@ Unter Android gibt es keinen Systemdialog; die App zeigt ihren eigenen Hinweis, 
 
 - [NOTICE.de.md](../NOTICE.de.md) lesen: Eine App, die das Plugin ausliefert, verbreitet das SDK und muss die Pflichten aus der EUPL erfüllen.
 - Mit dem Betreiber des Login-Dienstes klären, ob der eingebettete Ablauf zulässig ist.
-- Den Gerätetest unter Android abschließen; siehe [geraetetest.md](geraetetest.md).
+- Die App auf echten Geräten beider Plattformen testen. Die Prüfliste des Plugins steht in [geraetetest.md](geraetetest.md); unter Android ist dort eine vollständige Anmeldung gegen einen Produktivdienst noch offen.

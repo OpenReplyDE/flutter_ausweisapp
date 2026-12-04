@@ -291,7 +291,14 @@ Observed on an iPhone 16 Pro with iOS 27.2.1:
 - If the card is pulled away while it is being read, the flow fails (`AuthenticationCompleted` without success). The login has to start over.
 - The texts of the dialog come from the parameter `userInfoMessages` of `startAuthentication`.
 
-On Android, there is no system dialog; the app shows its own hint while the card is read. Android has not been tested on real hardware yet.
+## Behavior on Android to plan for
+
+On Android, there is no system dialog; the app shows its own hint while the card is read. Observed on a Pixel 5 with Android 14:
+
+- The app stays operable during the whole flow, also while the SDK waits for the ID card. Its own cancel button sends `eid.cancel()`, and the app receives `AuthenticationCompleted` with `reason: User_Cancelled`.
+- If the ID card is missing when the PIN is sent, or the connection is lost while the card is placed, the SDK asks again with `InsertCardRequested` and continues by itself once the card is back. The app shows its card hint again; `Paused` did not occur.
+- With NFC switched off, the SDK reports nothing of its own and keeps waiting after `InsertCardRequested`. Ask `nfc.status()` before the scan, and again when the app returns to the foreground.
+- The plugin reads the ID card only while the app is in the foreground. If the user leaves the app during `InsertCardRequested` and comes back, the card is read as usual.
 
 ## Testing
 
@@ -305,4 +312,4 @@ On Android, there is no system dialog; the app shows its own hint while the card
 
 - Read [NOTICE.md](../NOTICE.md): an app that ships the plugin distributes the SDK and has to meet the obligations of the EUPL.
 - Clarify with the operator of the login service whether the embedded flow is permitted.
-- Complete the device test on Android; see [device-test.md](device-test.md).
+- Test your app on real devices of both platforms. The plugin's own checklist is in [device-test.md](device-test.md); on Android, a complete login against a production service is still open there.

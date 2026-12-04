@@ -4,7 +4,7 @@ Deutsche Fassung: [README.de.md](README.de.md)
 
 `flutter_ausweisapp` integrates the Governikus AusweisApp SDK (version 2.6.3) into Flutter apps for Android and iOS. With it, a user can authenticate with the German eID (Online-Ausweis) without leaving the app: the SDK reads the card over NFC, and the app shows all dialogs (PIN, CAN, PUK, access rights) on its own screens. The plugin ships no user interface. It passes the SDK's JSON commands and messages through to Dart and exposes them as typed methods and as an event stream.
 
-**Status of the device tests.** On iOS, the plugin has been tested on an iPhone 16 Pro with iOS 27.2.1 and a real ID card, including a complete login against a production service; the results are in `docs/device-test.md`. **On Android, real NFC is still untested:** the emulator and the simulator have no NFC, and the SDK's simulator card bypasses reading the card entirely. Everything that involves NFC on Android counts as verified only once the checklist has been completed there on a real device. The functions added in version 0.2.0 (NFC status and NFC settings) are confirmed on the same iPhone; on Android they have not been run on a device yet. **iOS 16, supported since version 0.3.0, has not run on a device yet** (see [iOS setup](#ios-setup)).
+**Status of the device tests.** On iOS, the plugin has been tested on an iPhone 16 Pro with iOS 27.2.1 and a real ID card, including a complete login against a production service; the results are in `docs/device-test.md`. On Android, the plugin has been tested on a Pixel 5 with Android 14 and the same ID card: reading the card, wrong PIN, CAN, cancellation, background, screen rotation, NFC switched off and a missing network. A complete login against a production service has not run on Android yet. The functions added in version 0.2.0 (NFC status and NFC settings) are confirmed on both devices. **iOS 16, supported since version 0.3.0, has not run on a device yet** (see [iOS setup](#ios-setup)).
 
 ## Contents
 
@@ -221,7 +221,8 @@ Known build limitation: with Flutter 3.41.7 and Xcode 27.2, `flutter build ios -
 | NFC dialog | – | shown by iOS itself; its texts come through `userInfoMessages` |
 | `AusweisAppNfc.status()` | `unsupported` (no NFC adapter), `disabled` (NFC switched off) or `available` | `unsupported` or `available`, depending on whether the device can read tags; always `unsupported` on iOS 16; never `disabled`, because NFC cannot be switched off |
 | `AusweisAppNfc.openSettings()` | opens the system's NFC settings and returns `true`; `false` if the device offers no such screen | does nothing and returns `false`, without an error; iOS has no NFC setting |
-| ID card is pulled away while it is being read | not yet tested on a device | no `Paused`; the flow ends with an unsuccessful `AuthenticationCompleted`, and the login has to start over (observed on an iPhone) |
+| NFC is switched off while the SDK waits for the ID card | no event of its own: the SDK keeps waiting after `InsertCardRequested`, and the NFC reader disappears from the reader list; ask `AusweisAppNfc.status()` (observed on a Pixel 5) | – (NFC cannot be switched off) |
+| ID card is pulled away while it is being read | no `Paused` observed: if the card is missing when the PIN is sent, or is lost while being placed, the SDK asks again with `InsertCardRequested` and continues by itself once the card is back (observed on a Pixel 5); pulling it away in the middle of reading has not been caught, because reading was faster than lifting the phone | no `Paused`; the flow ends with an unsuccessful `AuthenticationCompleted`, and the login has to start over (observed on an iPhone) |
 
 Android specifics:
 
