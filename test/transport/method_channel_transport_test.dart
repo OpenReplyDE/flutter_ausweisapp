@@ -275,6 +275,35 @@ void main() {
       expect((await next as TransportMessage).json, '{"msg":"INFO"}');
     });
 
+    test('a start of another instance disconnects the running one', () async {
+      await transport.start();
+      final disconnected = transport.events.first;
+      await another().start();
+      expect(await disconnected, isA<TransportDisconnected>());
+    });
+
+    test('send of a replaced instance throws not_running without reaching '
+        'the native side', () async {
+      await transport.start();
+      await another().start();
+      calls.clear();
+      expect(
+        await captureError(() => transport.send('{"cmd":"GET_INFO"}')),
+        isA<AusweisAppNotRunningException>(),
+      );
+      expect(calls, isEmpty);
+    });
+
+    test('a stopped instance gets no disconnect when another starts', () async {
+      await transport.start();
+      final received = <TransportEvent>[];
+      transport.events.listen(received.add);
+      await transport.stop();
+      await another().start();
+      await pumpEventQueue();
+      expect(received, isEmpty);
+    });
+
     test('a stop of an instance that another instance started after does not '
         'stop the SDK', () async {
       await transport.start();

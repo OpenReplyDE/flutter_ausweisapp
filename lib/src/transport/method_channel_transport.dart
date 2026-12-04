@@ -12,9 +12,11 @@ import 'transport.dart';
 ///
 /// The channels and the SDK exist once per process, so every instance shares
 /// one event subscription and waits for a stop of any instance before it
-/// starts. The instance that started last receives the events. A [stop] of
-/// an instance that another instance has started after does not stop the
-/// SDK of that newer instance.
+/// starts. Only one instance uses the SDK at a time. A start of another
+/// instance takes the SDK over: the instance that used it before receives a
+/// [TransportDisconnected], unless it was stopped, and its [send] throws
+/// `AusweisAppNotRunningException`. A [stop] of a replaced instance does not
+/// stop the SDK.
 class MethodChannelAusweisAppTransport implements AusweisAppTransport {
   /// [stopHangLimit] is how long a native stop may stay without an answer
   /// before [start] and [stop] fail with the code `restart_required`.
@@ -29,7 +31,7 @@ class MethodChannelAusweisAppTransport implements AusweisAppTransport {
   static StreamSubscription<dynamic>? _subscription;
 
   /// The instance that started last. It receives the events, and only it may
-  /// stop the SDK. Null once the subscription is released.
+  /// send to and stop the SDK. Null once the subscription is released.
   static MethodChannelAusweisAppTransport? _owner;
 
   /// The native stop in flight, of any instance. A stop while one is in
@@ -53,6 +55,10 @@ class MethodChannelAusweisAppTransport implements AusweisAppTransport {
   final StreamController<TransportEvent> _controller =
       StreamController<TransportEvent>.broadcast();
   Future<void>? _starting;
+
+  /// Whether this instance has become the owner and not been stopped since.
+  /// Only such an instance is told that another one took the SDK over.
+  bool _active = false;
 
   /// Counts the calls of [stop] on this instance, so that a start that is
   /// still waiting for an earlier stop gives up.
@@ -92,7 +98,7 @@ class MethodChannelAusweisAppTransport implements AusweisAppTransport {
           'The start was cancelled by stop.',
         );
       }
-      _owner = this;
+      _takeOver();
       // Subscribe first so no early message is lost.
       _subscription ??= _eventChannel.receiveBroadcastStream().listen(
         _onEvent,
@@ -115,6 +121,7 @@ class MethodChannelAusweisAppTransport implements AusweisAppTransport {
   @override
   Future<void> stop() {
     _stops++;
+    _active = false;
     final owner = _owner;
     if (owner != null && !identical(owner, this)) return Future<void>.value();
     final stopping = _stopping ?? _beginNativeStop();
@@ -180,8 +187,28 @@ class MethodChannelAusweisAppTransport implements AusweisAppTransport {
     return true;
   }
 
+  /// Throws `AusweisAppNotRunningException` without reaching the SDK if
+  /// another instance has taken the SDK over.
   @override
-  Future<void> send(String json) => _invoke<void>('send', json);
+  Future<void> send(String json) {
+    final owner = _owner;
+    if (owner != null && !identical(owner, this)) {
+      return Future<void>.error(const AusweisAppNotRunningException());
+    }
+    return _invoke<void>('send', json);
+  }
+
+  /// Makes this instance the owner. An active instance that owned the SDK
+  /// before learns that it lost it.
+  void _takeOver() {
+    final previous = _owner;
+    if (previous != null && !identical(previous, this) && previous._active) {
+      previous._active = false;
+      previous._controller.add(const TransportDisconnected());
+    }
+    _owner = this;
+    _active = true;
+  }
 
   @override
   Future<bool> isRunning() async => await _invoke<bool>('isRunning') ?? false;

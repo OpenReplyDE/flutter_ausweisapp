@@ -150,6 +150,7 @@ void main() {
     await a.start();
     final b = newAusweisApp();
     await b.start();
+    expect(a.isRunning, isFalse);
 
     await a.dispose();
     // Leave time for a stop the old instance might send.

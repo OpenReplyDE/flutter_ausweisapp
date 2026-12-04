@@ -180,6 +180,7 @@ void main() {
         await a.start(timeout: startTimeout);
         final b = create();
         await b.start(timeout: startTimeout);
+        expect(a.isRunning, isFalse);
 
         await a.dispose();
         // Leave time for the stop the old instance might send.
@@ -191,6 +192,62 @@ void main() {
         expect(b.isRunning, isTrue);
         expect(native.running, isTrue);
       });
+
+      test(
+        'a newer instance takes over and the older one is disconnected',
+        () async {
+          final a = create();
+          await a.start(timeout: startTimeout);
+          final disconnected = a.events.firstWhere((e) => e is Disconnected);
+          final b = create();
+          await b.start(timeout: startTimeout);
+
+          await disconnected.timeout(startTimeout);
+          expect(a.isRunning, isFalse);
+          await expectLater(
+            a.getInfo(),
+            throwsA(isA<AusweisAppNotRunningException>()),
+          );
+          final info = nextInfo(b);
+          await b.getInfo();
+          expect((await info).versionInfo?.implementationVersion, '2.6.3');
+        },
+      );
+
+      test('a takeover during the start of the older instance fails that '
+          'start with start_failed', () async {
+        final a = create();
+        final aFails = expectLater(
+          a.start(timeout: startTimeout),
+          throwsA(
+            isA<AusweisAppStartException>().having(
+              (e) => e.code,
+              'code',
+              'start_failed',
+            ),
+          ),
+        );
+        final b = create();
+        await b.start(timeout: startTimeout);
+
+        await aFails;
+        expect(b.isRunning, isTrue);
+      });
+
+      test(
+        'an older instance ended with dispose() gets no Disconnected',
+        () async {
+          final a = create();
+          await a.start(timeout: startTimeout);
+          final events = <AusweisAppEvent>[];
+          a.events.listen(events.add);
+          unawaited(a.dispose());
+
+          final b = create();
+          await b.start(timeout: startTimeout);
+          expect(events.whereType<Disconnected>(), isEmpty);
+        },
+      );
     });
   }
 
