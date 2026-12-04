@@ -202,7 +202,7 @@ class EidLoginFlow {
 
 Zeigen Sie die Web-Ansicht mit `WebViewWidget(controller: flow.web)`, solange die Nutzerin oder der Nutzer auf der Login-Seite ist, und die eigenen Screens der App, solange das SDK arbeitet. Setzen Sie `developerMode` für einen Produktivdienst nicht; das SDK lehnt ihn dort ab.
 
-Die Klasse fragt den NFC-Zustand in dem Moment ab, in dem die Seite den Ausweis-Schritt startet. Hat das Gerät kein NFC oder ist NFC ausgeschaltet, startet sie die Authentisierung nicht, und die Web-Ansicht bleibt auf der Login-Seite. Zeigen Sie bei `NfcStatus.disabled` einen Knopf, der `flow.nfc.openSettings()` aufruft; ist NFC eingeschaltet, wählt die Nutzerin oder der Nutzer den Ausweis auf der Seite erneut. `flow.start()` reicht die `AusweisAppStartException` von `eid.start()` durch; ihr `failureKind` ist `timeout` oder `other`.
+Die Klasse fragt den NFC-Zustand in dem Moment ab, in dem die Seite den Ausweis-Schritt startet. Hat das Gerät kein NFC oder ist NFC ausgeschaltet, startet sie die Authentisierung nicht, und die Web-Ansicht bleibt auf der Login-Seite. Zeigen Sie bei `NfcStatus.disabled` einen Knopf, der `flow.nfc.openSettings()` aufruft; ist NFC eingeschaltet, wählt die Nutzerin oder der Nutzer den Ausweis auf der Seite erneut. `flow.start()` reicht die `AusweisAppStartException` von `eid.start()` durch; ihr `failureKind` ist `timeout` oder `other`. Bitten Sie die Nutzerin oder den Nutzer bei Code `restart_required`, die App neu zu starten, statt einen neuen Versuch anzubieten.
 
 ### Dienste, die den Browser prüfen
 
@@ -278,8 +278,8 @@ Ein Login mit ElsterSecure braucht diese Übergabe und den User-Agent aus dem vo
 | `CanRequested` | die CAN-Eingabe (sechs Ziffern auf der Vorderseite des Ausweises) | `eid.setCan(can)` |
 | `PukRequested` | die PUK-Eingabe (aus dem PIN-Brief) | `eid.setPuk(puk)` |
 | `AuthenticationCompleted` mit `isSuccess == false` | einen Text nach `result.failureKind`: `network` für ein Verbindungsproblem, `timeout` für eine Zeitüberschreitung, `cardConnection` für einen bewegten oder entfernten Ausweis, `userCancelled` für einen Abbruch (meist ohne Fehlertext), `other` einen allgemeinen Text mit `result.reason` als Code für den Support | den Login neu beginnen |
-| `AusweisAppStartException` aus `eid.start()` | nach ihrem `failureKind`: `timeout` den Text zur Zeitüberschreitung, `other` den allgemeinen Text mit `code` | `eid.start()` erneut aufrufen |
 | `AusweisAppStartException` mit Code `restart_required` aus `eid.start()` | einen Text, der zum Neustart der App auffordert | `eid.start()` nicht erneut aufrufen; es scheitert bis zum Neustart der App sofort |
+| `AusweisAppStartException` mit einem anderen Code aus `eid.start()` | nach ihrem `failureKind`: `timeout` den Text zur Zeitüberschreitung, `other` den allgemeinen Text mit `code` | `eid.start()` erneut aufrufen |
 
 Nach einer falschen PIN fragt das SDK erneut, mit niedrigerem `retryCounter`; bei 1 fragt es zuerst nach der CAN, bei 0 nach der PUK. Eine richtige PIN setzt den Zähler wieder auf 3.
 

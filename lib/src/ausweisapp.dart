@@ -50,6 +50,11 @@ class AusweisApp {
 
   _StartAttempt? _attempt;
   Future<void>? _stopping;
+
+  /// Whether the last transport stop failed with `restart_required`. The
+  /// native stop may then still hang, so a later [stop] asks the transport
+  /// again instead of returning at once.
+  bool _stopHung = false;
   bool _running = false;
   bool _disposed = false;
 
@@ -114,7 +119,8 @@ class AusweisApp {
   /// still in flight, for example after a failed [start], is waited for
   /// instead of issuing another one. Throws [AusweisAppTransportException]
   /// with code `restart_required` if the native stop has not answered after
-  /// 10 s. Waits at most 15 s for the SDK to stop, then throws
+  /// 10 s, and at once on every further call while it still has not. Waits
+  /// at most 15 s for the SDK to stop, then throws
   /// [AusweisAppTransportException] with code `timeout`; a later [start]
   /// waits for that stop within its own timeout.
   Future<void> stop() async {
@@ -361,7 +367,7 @@ class AusweisApp {
         ),
       );
     }
-    if (!_running) return _stopping;
+    if (!_running) return _stopping ?? (_stopHung ? _stopTransport() : null);
     _running = false;
     return _stopTransport();
   }
@@ -381,15 +387,16 @@ class AusweisApp {
     return stopping;
   }
 
-  /// Stops the transport and keeps the stop in [_stopping] until it is done,
-  /// so that the next start does not overlap it.
+  /// Stops the transport and keeps the stop in [_stopping] until it completes
+  /// or fails, so that the next start does not overlap it.
   ///
   /// While a stop is still in flight, returns that stop instead of issuing
   /// another one; [_stopping] then always covers every stop in flight. This
   /// is enough: a stop is only issued for a running SDK, which needs a start
-  /// that got past its wait for [_stopping], or by a failing start. A start
-  /// that fails while [_stopping] is pending is still waiting for it and has
-  /// never started the transport.
+  /// that got past its wait for [_stopping], by a failing start, or by a
+  /// [stop] after a stop that failed with `restart_required`. A start that
+  /// fails while [_stopping] is pending is still waiting for it and has never
+  /// started the transport.
   ///
   /// Errors of the stop reach only whoever awaits the returned future; they
   /// are never reported as unhandled.
@@ -398,9 +405,21 @@ class AusweisApp {
     if (pending != null) return pending;
     final stopping = Future<void>.sync(_transport.stop);
     _stopping = stopping;
-    stopping.whenComplete(() {
-      if (identical(_stopping, stopping)) _stopping = null;
-    }).ignore();
+    stopping
+        .then<void>(
+          (_) {
+            _stopHung = false;
+          },
+          onError: (Object error) {
+            _stopHung =
+                error is AusweisAppException &&
+                error.code == 'restart_required';
+          },
+        )
+        .whenComplete(() {
+          if (identical(_stopping, stopping)) _stopping = null;
+        })
+        .ignore();
     return stopping;
   }
 

@@ -212,9 +212,21 @@ void main() {
 
     tearDown(() async {
       // Lets the hanging stop answer, so that the next test finds the
-      // channel idle.
+      // channel idle. A start waits for every stop still queued; it fails
+      // with restart_required only until the hanging stop has answered. The
+      // stop after it releases the event subscription.
       native.stopGate!.complete();
-      await pumpEventQueue();
+      final drain = MethodChannelAusweisAppTransport();
+      for (;;) {
+        try {
+          await drain.start();
+          break;
+        } on AusweisAppStartException catch (e) {
+          if (e.code != 'restart_required') rethrow;
+          await pumpEventQueue();
+        }
+      }
+      await drain.stop();
       messenger.setMockMethodCallHandler(methods, null);
       messenger.setMockStreamHandler(events, null);
     });
@@ -247,6 +259,27 @@ void main() {
               .having((e) => e.failureKind, 'failureKind', FailureKind.other),
         ),
       );
+    });
+
+    test('a second stop() also throws restart_required while the stop '
+        'hangs', () async {
+      final app = AusweisApp(
+        transport: MethodChannelAusweisAppTransport(
+          stopHangLimit: const Duration(milliseconds: 100),
+        ),
+      );
+      addTearDown(app.dispose);
+      await app.start(timeout: startTimeout);
+      final restartRequired = throwsA(
+        isA<AusweisAppTransportException>().having(
+          (e) => e.code,
+          'code',
+          'restart_required',
+        ),
+      );
+
+      await expectLater(app.stop(), restartRequired);
+      await expectLater(app.stop(), restartRequired);
     });
   });
 }

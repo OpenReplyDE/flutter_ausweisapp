@@ -200,7 +200,7 @@ class EidLoginFlow {
 
 Show the web view with `WebViewWidget(controller: flow.web)` while the user is on the login page, and the app's own screens while the SDK is working. Do not set `developerMode` for a production service; the SDK rejects it there.
 
-The class asks for the NFC state at the moment the page starts the eID step. If the device has no NFC or NFC is switched off, it does not start the authentication, and the web view stays on the login page. On `NfcStatus.disabled`, show a button that calls `flow.nfc.openSettings()`; once NFC is on, the user chooses the eID on the page again. `flow.start()` passes on the `AusweisAppStartException` of `eid.start()`; its `failureKind` is `timeout` or `other`.
+The class asks for the NFC state at the moment the page starts the eID step. If the device has no NFC or NFC is switched off, it does not start the authentication, and the web view stays on the login page. On `NfcStatus.disabled`, show a button that calls `flow.nfc.openSettings()`; once NFC is on, the user chooses the eID on the page again. `flow.start()` passes on the `AusweisAppStartException` of `eid.start()`; its `failureKind` is `timeout` or `other`. With the code `restart_required`, ask the user to restart the app instead of offering to try again.
 
 ### Services that check the browser
 
@@ -276,8 +276,8 @@ A login with ElsterSecure needs this handover and the user agent from the previo
 | `CanRequested` | CAN input (six digits on the front of the card) | `eid.setCan(can)` |
 | `PukRequested` | PUK input (from the PIN letter) | `eid.setPuk(puk)` |
 | `AuthenticationCompleted` with `isSuccess == false` | a text chosen by `result.failureKind`: `network` for a connection problem, `timeout` for a timeout, `cardConnection` for an ID card that was moved or removed, `userCancelled` for a cancellation (usually no error text), `other` a general text with `result.reason` as the code for support | start the login again |
-| `AusweisAppStartException` from `eid.start()` | by its `failureKind`: `timeout` the timeout text, `other` the general text with `code` | call `eid.start()` again |
 | `AusweisAppStartException` with code `restart_required` from `eid.start()` | a text that asks the user to restart the app | do not call `eid.start()` again; it fails at once until the app restarts |
+| `AusweisAppStartException` with any other code from `eid.start()` | by its `failureKind`: `timeout` the timeout text, `other` the general text with `code` | call `eid.start()` again |
 
 After a wrong PIN, the SDK asks again with a lower `retryCounter`; at 1 it asks for the CAN first, at 0 for the PUK. A correct PIN resets the counter to 3.
 
