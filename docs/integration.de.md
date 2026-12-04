@@ -279,6 +279,7 @@ Ein Login mit ElsterSecure braucht diese Übergabe und den User-Agent aus dem vo
 | `PukRequested` | die PUK-Eingabe (aus dem PIN-Brief) | `eid.setPuk(puk)` |
 | `AuthenticationCompleted` mit `isSuccess == false` | einen Text nach `result.failureKind`: `network` für ein Verbindungsproblem, `timeout` für eine Zeitüberschreitung, `cardConnection` für einen bewegten oder entfernten Ausweis, `userCancelled` für einen Abbruch (meist ohne Fehlertext), `other` einen allgemeinen Text mit `result.reason` als Code für den Support | den Login neu beginnen |
 | `AusweisAppStartException` aus `eid.start()` | nach ihrem `failureKind`: `timeout` den Text zur Zeitüberschreitung, `other` den allgemeinen Text mit `code` | `eid.start()` erneut aufrufen |
+| `AusweisAppStartException` mit Code `restart_required` aus `eid.start()` | einen Text, der zum Neustart der App auffordert | `eid.start()` nicht erneut aufrufen; es scheitert bis zum Neustart der App sofort |
 
 Nach einer falschen PIN fragt das SDK erneut, mit niedrigerem `retryCounter`; bei 1 fragt es zuerst nach der CAN, bei 0 nach der PUK. Eine richtige PIN setzt den Zähler wieder auf 3.
 

@@ -35,7 +35,8 @@ final class AusweisAppNotRunningException extends AusweisAppException {
   String get message => 'The AusweisApp SDK is not running.';
 }
 
-/// The SDK could not be started (`start_failed`, `timeout`, `api_level`).
+/// The SDK could not be started (`start_failed`, `timeout`, `api_level`,
+/// `restart_required`).
 final class AusweisAppStartException extends AusweisAppException {
   const AusweisAppStartException(this.code, this.message);
 

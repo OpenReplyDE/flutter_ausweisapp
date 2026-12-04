@@ -277,6 +277,7 @@ A login with ElsterSecure needs this handover and the user agent from the previo
 | `PukRequested` | PUK input (from the PIN letter) | `eid.setPuk(puk)` |
 | `AuthenticationCompleted` with `isSuccess == false` | a text chosen by `result.failureKind`: `network` for a connection problem, `timeout` for a timeout, `cardConnection` for an ID card that was moved or removed, `userCancelled` for a cancellation (usually no error text), `other` a general text with `result.reason` as the code for support | start the login again |
 | `AusweisAppStartException` from `eid.start()` | by its `failureKind`: `timeout` the timeout text, `other` the general text with `code` | call `eid.start()` again |
+| `AusweisAppStartException` with code `restart_required` from `eid.start()` | a text that asks the user to restart the app | do not call `eid.start()` again; it fails at once until the app restarts |
 
 After a wrong PIN, the SDK asks again with a lower `retryCounter`; at 1 it asks for the CAN first, at 0 for the PUK. A correct PIN resets the counter to 3.
 

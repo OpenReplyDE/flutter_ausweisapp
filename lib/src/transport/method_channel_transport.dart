@@ -16,6 +16,12 @@ import 'transport.dart';
 /// an instance that another instance has started after does not stop the
 /// SDK of that newer instance.
 class MethodChannelAusweisAppTransport implements AusweisAppTransport {
+  /// [stopHangLimit] is how long a native stop may stay without an answer
+  /// before [start] and [stop] fail with the code `restart_required`.
+  MethodChannelAusweisAppTransport({
+    Duration stopHangLimit = const Duration(seconds: 10),
+  }) : _stopHangLimit = stopHangLimit;
+
   static const _methods = MethodChannel('flutter_ausweisapp/methods');
   static const _eventChannel = EventChannel('flutter_ausweisapp/events');
 
@@ -33,6 +39,15 @@ class MethodChannelAusweisAppTransport implements AusweisAppTransport {
   /// Counts the starts and stops of all instances. A stop or failed start
   /// releases the subscription only if no later start or stop came after it.
   static int _calls = 0;
+
+  /// When the native stop in flight was invoked; null while none is.
+  static DateTime? _nativeStopSince;
+
+  static const _restartRequired =
+      'The AusweisApp SDK did not shut down. Restart the app to use the eID '
+      'again.';
+
+  final Duration _stopHangLimit;
 
   final StreamController<TransportEvent> _controller =
       StreamController<TransportEvent>.broadcast();
@@ -59,12 +74,15 @@ class MethodChannelAusweisAppTransport implements AusweisAppTransport {
       // A stop that is still in flight would end this start natively, and
       // its release would remove this start's event subscription. The last
       // check and the native start run without a gap, so no stop can slip
-      // in between.
+      // in between. A native stop that does not answer within
+      // [_stopHangLimit] keeps the old SDK running, so the SDK cannot start
+      // again before the app restarts.
       for (var stopping = _stopping; stopping != null; stopping = _stopping) {
-        try {
-          await stopping;
-        } on Object {
-          // Reported to whoever called that stop.
+        if (!await _awaitStop(stopping)) {
+          throw const AusweisAppStartException(
+            'restart_required',
+            _restartRequired,
+          );
         }
       }
       if (_stops != stops) {
@@ -88,6 +106,10 @@ class MethodChannelAusweisAppTransport implements AusweisAppTransport {
 
   /// Stops the SDK, unless another instance has started it after this one;
   /// then it only ends a start of this instance that is still waiting.
+  ///
+  /// Fails with `restart_required` once the native stop in flight has not
+  /// answered within [_stopHangLimit]; the native stop goes on, and later
+  /// starts keep waiting for it.
   @override
   Future<void> stop() {
     _stops++;
@@ -99,7 +121,23 @@ class MethodChannelAusweisAppTransport implements AusweisAppTransport {
     stopping.whenComplete(() {
       if (identical(_stopping, stopping)) _stopping = null;
     }).ignore();
-    return stopping;
+    final remaining = _hangRemaining();
+    if (remaining <= Duration.zero) {
+      stopping.ignore();
+      return Future<void>.error(
+        const AusweisAppTransportException(
+          'restart_required',
+          _restartRequired,
+        ),
+      );
+    }
+    return stopping.timeout(
+      remaining,
+      onTimeout: () => throw const AusweisAppTransportException(
+        'restart_required',
+        _restartRequired,
+      ),
+    );
   }
 
   static Future<void> _stop(Future<void>? previous, int call) async {
@@ -111,10 +149,35 @@ class MethodChannelAusweisAppTransport implements AusweisAppTransport {
       }
     }
     try {
+      _nativeStopSince = DateTime.now();
       await _invoke<void>('stop');
     } finally {
+      _nativeStopSince = null;
       if (call == _calls) await _release();
     }
+  }
+
+  /// How much of [_stopHangLimit] the native stop in flight has left. Before
+  /// a queued stop reaches the native side, the whole limit.
+  Duration _hangRemaining() {
+    final since = _nativeStopSince;
+    if (since == null) return _stopHangLimit;
+    return _stopHangLimit - DateTime.now().difference(since);
+  }
+
+  /// Waits for [stopping] within what is left of [_stopHangLimit]. Returns
+  /// false if the native stop in flight did not answer in time.
+  Future<bool> _awaitStop(Future<void> stopping) async {
+    final remaining = _hangRemaining();
+    if (remaining <= Duration.zero) return false;
+    try {
+      await stopping.timeout(remaining);
+    } on TimeoutException {
+      return false;
+    } on Object {
+      // Reported to whoever called that stop.
+    }
+    return true;
   }
 
   @override

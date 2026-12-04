@@ -75,10 +75,12 @@ class AusweisApp {
   /// One [timeout] covers both the transport start and the `API_LEVEL`
   /// answer. Concurrent calls share one start; a call while running returns
   /// at once. Throws [AusweisAppStartException] with code `start_failed`,
-  /// `timeout` or `api_level`; the transport is stopped again then, and the
-  /// next start waits for that stop within its own [timeout]. On iOS 16 it
-  /// fails at once with `start_failed`, because the SDK needs iOS 17.
-  /// Throws [StateError] after [dispose].
+  /// `timeout`, `api_level` or `restart_required`; the transport is stopped
+  /// again then, and the next start waits for that stop within its own
+  /// [timeout]. On iOS 16 it fails at once with `start_failed`, because the
+  /// SDK needs iOS 17. `restart_required` means that an earlier stop of the
+  /// SDK has not finished for 10 s; the SDK can start again only after the
+  /// app restarts. Throws [StateError] after [dispose].
   Future<void> start({Duration timeout = const Duration(seconds: 15)}) {
     if (_disposed) {
       return Future<void>.error(StateError('AusweisApp was disposed.'));
@@ -110,9 +112,11 @@ class AusweisApp {
   ///
   /// A pending [start] fails at once with `start_failed`. A stop that is
   /// still in flight, for example after a failed [start], is waited for
-  /// instead of issuing another one. Waits at most 15 s for the SDK to stop,
-  /// then throws [AusweisAppTransportException] with code `timeout`; a later
-  /// [start] waits for that stop within its own timeout.
+  /// instead of issuing another one. Throws [AusweisAppTransportException]
+  /// with code `restart_required` if the native stop has not answered after
+  /// 10 s. Waits at most 15 s for the SDK to stop, then throws
+  /// [AusweisAppTransportException] with code `timeout`; a later [start]
+  /// waits for that stop within its own timeout.
   Future<void> stop() async {
     final stopping = _beginStop();
     if (stopping == null) return;

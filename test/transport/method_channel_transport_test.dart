@@ -59,6 +59,19 @@ void main() {
     fail('expected an error');
   }
 
+  /// Native stop waits for the returned gate; every other call answers.
+  Completer<void> holdStop() {
+    final gate = Completer<void>();
+    onCall = (call) async {
+      if (call.method == 'stop') await gate.future;
+      return null;
+    };
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+    });
+    return gate;
+  }
+
   test('start subscribes to events before invoking start', () async {
     await transport.start();
     expect(calls, ['listen', 'start']);
@@ -221,19 +234,6 @@ void main() {
   group('instances share the process-wide channel', () {
     const info = {'type': 'message', 'json': '{"msg":"INFO"}'};
 
-    /// Native stop waits for the returned gate; every other call answers.
-    Completer<void> holdStop() {
-      final gate = Completer<void>();
-      onCall = (call) async {
-        if (call.method == 'stop') await gate.future;
-        return null;
-      };
-      addTearDown(() {
-        if (!gate.isCompleted) gate.complete();
-      });
-      return gate;
-    }
-
     MethodChannelAusweisAppTransport another() {
       final other = MethodChannelAusweisAppTransport();
       addTearDown(() => other.stop().catchError((_) {}));
@@ -292,5 +292,116 @@ void main() {
       await starting;
       expect(calls, ['listen', 'start', 'stop', 'stop', 'cancel']);
     });
+  });
+
+  group('a native stop that does not answer', () {
+    const limit = Duration(milliseconds: 100);
+
+    setUp(() {
+      transport = MethodChannelAusweisAppTransport(stopHangLimit: limit);
+    });
+
+    Matcher restartRequired<T extends AusweisAppException>() =>
+        isA<T>().having((e) => e.code, 'code', 'restart_required');
+
+    test('start fails at once with restart_required once the stop hangs past '
+        'the limit', () async {
+      await transport.start();
+      holdStop();
+      unawaited(transport.stop().catchError((_) {}));
+      await Future<void>.delayed(limit * 2);
+
+      final watch = Stopwatch()..start();
+      final error = await captureError(transport.start);
+      expect(error, restartRequired<AusweisAppStartException>());
+      expect(watch.elapsed, lessThan(limit));
+      // No second native start while the old SDK has not shut down.
+      expect(calls.where((c) => c == 'start'), hasLength(1));
+    });
+
+    test(
+      'a start during a younger stop waits and fails at the limit',
+      () async {
+        await transport.start();
+        holdStop();
+        unawaited(transport.stop().catchError((_) {}));
+
+        final watch = Stopwatch()..start();
+        final error = await captureError(transport.start);
+        expect(error, restartRequired<AusweisAppStartException>());
+        expect(watch.elapsed, greaterThan(limit ~/ 2));
+      },
+    );
+
+    test('stop fails with restart_required at the limit', () async {
+      await transport.start();
+      holdStop();
+
+      final error = await captureError(transport.stop);
+      expect(error, restartRequired<AusweisAppTransportException>());
+    });
+
+    test('a second stop during the hang fails at once', () async {
+      await transport.start();
+      holdStop();
+      unawaited(transport.stop().catchError((_) {}));
+      await Future<void>.delayed(limit * 2);
+
+      final watch = Stopwatch()..start();
+      final error = await captureError(transport.stop);
+      expect(error, restartRequired<AusweisAppTransportException>());
+      expect(watch.elapsed, lessThan(limit));
+    });
+
+    test('another instance cannot start during the hang either', () async {
+      await transport.start();
+      holdStop();
+      unawaited(transport.stop().catchError((_) {}));
+      await Future<void>.delayed(limit * 2);
+
+      final other = MethodChannelAusweisAppTransport(stopHangLimit: limit);
+      addTearDown(() => other.stop().catchError((_) {}));
+      final error = await captureError(other.start);
+      expect(error, restartRequired<AusweisAppStartException>());
+    });
+
+    test(
+      'a late answer of the native stop lets the next start through',
+      () async {
+        await transport.start();
+        final gate = holdStop();
+        unawaited(transport.stop().catchError((_) {}));
+        await Future<void>.delayed(limit * 2);
+        expect(
+          await captureError(transport.start),
+          restartRequired<AusweisAppStartException>(),
+        );
+
+        gate.complete();
+        await pumpEventQueue();
+        await transport.start();
+        expect(calls.last, 'start');
+
+        final next = transport.events.first;
+        sink!.success({'type': 'message', 'json': '{"msg":"INFO"}'});
+        expect((await next as TransportMessage).json, '{"msg":"INFO"}');
+      },
+    );
+
+    test(
+      'a stop that answers before the limit causes no restart_required',
+      () async {
+        await transport.start();
+        final gate = holdStop();
+        final stopping = transport.stop();
+        final starting = transport.start();
+        await Future<void>.delayed(limit ~/ 2);
+        gate.complete();
+
+        await stopping;
+        await starting;
+        expect(calls.last, 'start');
+      },
+    );
   });
 }

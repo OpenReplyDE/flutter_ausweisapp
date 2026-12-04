@@ -20,6 +20,10 @@ class NativeModel {
   MockStreamHandlerEventSink? sink;
   bool running = false;
 
+  /// If set, a stop answers only once this completes, like an SDK whose
+  /// shutdown does not return.
+  Completer<void>? stopGate;
+
   /// Counts stops, so that a start or a message can tell it was overtaken.
   int _stops = 0;
 
@@ -40,6 +44,7 @@ class NativeModel {
       case 'stop':
         _stops++;
         running = false;
+        await stopGate?.future;
         await Future<void>.delayed(delay);
         return null;
       case 'send':
@@ -188,4 +193,60 @@ void main() {
       });
     });
   }
+
+  group('a native stop that does not answer', () {
+    late NativeModel native;
+
+    setUp(() {
+      native = NativeModel(const Duration(milliseconds: 1));
+      native.stopGate = Completer<void>();
+      messenger.setMockMethodCallHandler(methods, native.handle);
+      messenger.setMockStreamHandler(
+        events,
+        MockStreamHandler.inline(
+          onListen: (arguments, sink) => native.sink = sink,
+          onCancel: (arguments) => native.sink = null,
+        ),
+      );
+    });
+
+    tearDown(() async {
+      // Lets the hanging stop answer, so that the next test finds the
+      // channel idle.
+      native.stopGate!.complete();
+      await pumpEventQueue();
+      messenger.setMockMethodCallHandler(methods, null);
+      messenger.setMockStreamHandler(events, null);
+    });
+
+    test('start() throws restart_required, not start_failed, while the stop '
+        'hangs', () async {
+      final app = AusweisApp(
+        transport: MethodChannelAusweisAppTransport(
+          stopHangLimit: const Duration(milliseconds: 100),
+        ),
+      );
+      addTearDown(app.dispose);
+      await app.start(timeout: startTimeout);
+
+      await expectLater(
+        app.stop(),
+        throwsA(
+          isA<AusweisAppTransportException>().having(
+            (e) => e.code,
+            'code',
+            'restart_required',
+          ),
+        ),
+      );
+      await expectLater(
+        app.start(timeout: startTimeout),
+        throwsA(
+          isA<AusweisAppStartException>()
+              .having((e) => e.code, 'code', 'restart_required')
+              .having((e) => e.failureKind, 'failureKind', FailureKind.other),
+        ),
+      );
+    });
+  });
 }
