@@ -2,6 +2,13 @@
 
 Deutsche Fassung: [CHANGELOG.de.md](CHANGELOG.de.md)
 
+## 0.3.3
+
+The plugin is now also tested on a real Android device. The plugin's code is unchanged.
+
+- `docs/device-test.md` records the results on a Pixel 5 with Android 14 and a real ID card. Reading the card, wrong PIN, CAN, cancellation, background, screen rotation, NFC switched off and a missing network are confirmed; a login against a production service is still open on Android.
+- The integration guide gains the section "Behavior on Android to plan for": with NFC switched off, the SDK keeps waiting after `InsertCardRequested` and reports nothing, so ask `nfc.status()` yourself; when the ID card is missing as the PIN is sent, the SDK asks again with `InsertCardRequested`, and `Paused` did not occur.
+
 ## 0.3.2
 
 GitHub recognises the license of the repository as EUPL 1.2 again. The plugin's code is unchanged.

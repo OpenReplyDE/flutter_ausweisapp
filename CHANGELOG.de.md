@@ -2,6 +2,13 @@
 
 English version: [CHANGELOG.md](CHANGELOG.md)
 
+## 0.3.3
+
+Das Plugin ist jetzt auch unter Android auf einem echten Gerät geprüft. Der Code des Plugins bleibt unverändert.
+
+- `docs/geraetetest.md` hält die Ergebnisse auf einem Pixel 5 mit Android 14 und einem echten Personalausweis fest. Bestätigt sind Lesen der Karte, falsche PIN, CAN, Abbruch, Hintergrund, Drehen des Bildschirms, ausgeschaltetes NFC und fehlendes Netz; eine Anmeldung gegen einen Produktivdienst ist unter Android noch offen.
+- Der Integrationsleitfaden erhält den Abschnitt „Verhalten unter Android, das Sie einplanen müssen“: Bei ausgeschaltetem NFC wartet das SDK nach `InsertCardRequested` weiter und meldet nichts, fragen Sie `nfc.status()` deshalb selbst ab; fehlt der Ausweis beim Senden der PIN, fragt das SDK mit `InsertCardRequested` erneut, und `Paused` kam nicht vor.
+
 ## 0.3.2
 
 GitHub erkennt die Lizenz des Repositorys wieder als EUPL 1.2. Der Code des Plugins bleibt unverändert.
