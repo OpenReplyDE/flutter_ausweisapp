@@ -273,8 +273,9 @@ The example app in `example/` is a simple test interface that triggers all flows
 
 The SDK version appears in two places: in `android/build.gradle.kts` (`com.governikus:ausweisapp:2.6.3`) and in `ios/flutter_ausweisapp/Package.swift` (`exact: "2.6.3"`). Before raising it, read the SDK changelog at `AusweisApp-community/docs/sdk/changelog.rst`, because the plugin implements the protocol itself and has to follow changes there. The plugin sets API level 3 at startup so that a newer SDK does not silently change the behavior.
 
-Two more checks belong to an update:
+Three more checks belong to an update:
 
+- Compare the C functions in the header `AusweisApp.h` of the new iOS package with the four function types in `ios/flutter_ausweisapp/Sources/flutter_ausweisapp/SdkLibrary.swift`; after a build of the example app, the header is in `example/build/ios/<configuration>/AusweisApp2.framework/Headers/`. Because the plugin opens the SDK at runtime so that apps also run on iOS 16, the compiler does not check these types. If a function keeps its name but gets other parameters, as `ausweisapp2_init` did in SDK 1.24.0, the plugin still builds and fails only at runtime, in no defined way. If a function is renamed or removed, every start fails with `AusweisAppStartException` (code `start_failed`, "The AusweisApp SDK could not be loaded.").
 - Replace `AusweisApp-community/docs/failurecodes/failurecodes.rst` with the file of the new SDK version and run `flutter test`. `test/failure_test.dart` fails if a code of `lib/src/failure.dart` no longer exists or if a new code belongs to one of the kinds.
 - Build the example app and check that NFC is still an optional feature: `aapt2 dump badging example/build/app/outputs/flutter-apk/app-debug.apk` must report `uses-feature-not-required: name='android.hardware.nfc'`. If a new SDK version makes NFC a required feature, the entry has to be overridden with `<uses-feature android:name="android.hardware.nfc" android:required="false" tools:replace="android:required" />`, and this README has to say where.
 
