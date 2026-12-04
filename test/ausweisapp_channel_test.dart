@@ -212,9 +212,9 @@ void main() {
 
     tearDown(() async {
       // Lets the hanging stop answer, so that the next test finds the
-      // channel idle. A start waits for every stop still queued; it fails
-      // with restart_required only until the hanging stop has answered. The
-      // stop after it releases the event subscription.
+      // channel idle. A start fails with restart_required until the hanging
+      // stop has answered; every stop during the hang shares that one. The
+      // stop after the start releases the event subscription.
       native.stopGate!.complete();
       final drain = MethodChannelAusweisAppTransport();
       for (;;) {

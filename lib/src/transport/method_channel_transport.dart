@@ -32,8 +32,9 @@ class MethodChannelAusweisAppTransport implements AusweisAppTransport {
   /// stop the SDK. Null once the subscription is released.
   static MethodChannelAusweisAppTransport? _owner;
 
-  /// The native stop in flight, of any instance. Every later stop runs after
-  /// it, so it always covers all stops in flight.
+  /// The native stop in flight, of any instance. A stop while one is in
+  /// flight shares it instead of invoking another: no native start can come
+  /// between the two, because every start waits for this stop.
   static Future<void>? _stopping;
 
   /// Counts the starts and stops of all instances. A stop or failed start
@@ -107,20 +108,16 @@ class MethodChannelAusweisAppTransport implements AusweisAppTransport {
   /// Stops the SDK, unless another instance has started it after this one;
   /// then it only ends a start of this instance that is still waiting.
   ///
-  /// Fails with `restart_required` once the native stop in flight has not
-  /// answered within [_stopHangLimit]; the native stop goes on, and later
-  /// starts keep waiting for it.
+  /// A native stop already in flight is shared, not repeated. Fails with
+  /// `restart_required` once that native stop has not answered within
+  /// [_stopHangLimit]; the native stop goes on, and later starts keep
+  /// waiting for it.
   @override
   Future<void> stop() {
     _stops++;
     final owner = _owner;
     if (owner != null && !identical(owner, this)) return Future<void>.value();
-    final call = ++_calls;
-    final stopping = _stop(_stopping, call);
-    _stopping = stopping;
-    stopping.whenComplete(() {
-      if (identical(_stopping, stopping)) _stopping = null;
-    }).ignore();
+    final stopping = _stopping ?? _beginNativeStop();
     final remaining = _hangRemaining();
     if (remaining <= Duration.zero) {
       stopping.ignore();
@@ -140,14 +137,17 @@ class MethodChannelAusweisAppTransport implements AusweisAppTransport {
     );
   }
 
-  static Future<void> _stop(Future<void>? previous, int call) async {
-    if (previous != null) {
-      try {
-        await previous;
-      } on Object {
-        // Reported to whoever called that stop.
-      }
-    }
+  /// Invokes the native stop and keeps it in [_stopping] until it answers.
+  static Future<void> _beginNativeStop() {
+    final stopping = _stop(++_calls);
+    _stopping = stopping;
+    stopping.whenComplete(() {
+      if (identical(_stopping, stopping)) _stopping = null;
+    }).ignore();
+    return stopping;
+  }
+
+  static Future<void> _stop(int call) async {
     try {
       _nativeStopSince = DateTime.now();
       await _invoke<void>('stop');
@@ -157,8 +157,8 @@ class MethodChannelAusweisAppTransport implements AusweisAppTransport {
     }
   }
 
-  /// How much of [_stopHangLimit] the native stop in flight has left. Before
-  /// a queued stop reaches the native side, the whole limit.
+  /// How much of [_stopHangLimit] the native stop in flight has left; the
+  /// whole limit while none is.
   Duration _hangRemaining() {
     final since = _nativeStopSince;
     if (since == null) return _stopHangLimit;

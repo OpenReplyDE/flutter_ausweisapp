@@ -139,6 +139,23 @@ void main() {
     expect(calls, ['listen', 'start', 'cancel']);
   });
 
+  test('stop after a start that followed a stop invokes native stop', () async {
+    await transport.start();
+    await transport.stop();
+    await transport.start();
+    await transport.stop();
+    expect(calls, [
+      'listen',
+      'start',
+      'stop',
+      'cancel',
+      'listen',
+      'start',
+      'stop',
+      'cancel',
+    ]);
+  });
+
   test('send passes the JSON string unchanged', () async {
     await transport.start();
     await transport.send('{"cmd":"GET_INFO"}');
@@ -290,7 +307,7 @@ void main() {
       await firstStop;
       await secondStop;
       await starting;
-      expect(calls, ['listen', 'start', 'stop', 'stop', 'cancel']);
+      expect(calls, ['listen', 'start', 'stop', 'cancel']);
     });
   });
 
@@ -403,5 +420,54 @@ void main() {
         expect(calls.last, 'start');
       },
     );
+
+    /// Every native stop answers only after [delay]; every other call at
+    /// once.
+    void slowStops(Duration delay) {
+      onCall = (call) async {
+        if (call.method == 'stop') await Future<void>.delayed(delay);
+        return null;
+      };
+    }
+
+    test('a stop during a slow stop shares it and does not fail', () async {
+      await transport.start();
+      slowStops(limit * 0.7);
+      final first = transport.stop();
+      await Future<void>.delayed(limit * 0.5);
+
+      await transport.stop();
+      await first;
+      expect(calls.where((c) => c == 'stop'), hasLength(1));
+    });
+
+    test(
+      'a start behind two stops does not fail with restart_required',
+      () async {
+        await transport.start();
+        slowStops(limit * 0.7);
+        unawaited(transport.stop());
+        await Future<void>.delayed(limit * 0.5);
+        unawaited(transport.stop());
+
+        await transport.start();
+        expect(calls.last, 'start');
+      },
+    );
+
+    test('a stop during the hang queues no further native stop', () async {
+      await transport.start();
+      final gate = holdStop();
+      unawaited(transport.stop().catchError((_) {}));
+      await Future<void>.delayed(limit * 2);
+
+      expect(
+        await captureError(transport.stop),
+        restartRequired<AusweisAppTransportException>(),
+      );
+      gate.complete();
+      await pumpEventQueue();
+      expect(calls.where((c) => c == 'stop'), hasLength(1));
+    });
   });
 }
