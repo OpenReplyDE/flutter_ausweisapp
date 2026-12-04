@@ -2,6 +2,15 @@
 
 English version: [CHANGELOG.md](CHANGELOG.md)
 
+## 0.4.0
+
+Ein Stoppen des SDK, das nicht endet, sperrt die eID nicht mehr ohne Hinweis, und nur noch ein `AusweisApp` nutzt das SDK zur gleichen Zeit.
+
+- Neuer Fehlercode `restart_required`: Ist ein Stoppen des SDK seit 10 Sekunden nicht fertig, scheitert `start()` sofort mit `AusweisAppStartException` und `stop()` mit `AusweisAppTransportException`, beide mit diesem Code, statt nach 15 Sekunden mit `timeout`. Das alte SDK läuft weiter; bitten Sie die Nutzerin oder den Nutzer, die App neu zu starten. Endet das Stoppen doch noch, funktioniert `start()` wieder. `failureKind` bleibt `other`.
+- Ein Stoppen, während schon ein Stoppen des SDK läuft, wartet jetzt auf dieses, statt ein weiteres einzureihen. Vorher konnten ein Stoppen oder ein Start hinter zwei langsamen Stopps mit `restart_required` scheitern, obwohl keines hing.
+- Geändertes Verhalten: Ruft ein weiteres `AusweisApp` `start()` auf, übernimmt es das SDK. Das bisherige erhält `Disconnected`, auch unter iOS; sein `isRunning` wird `false`, seine Befehle werfen `AusweisAppNotRunningException`, und ein noch laufendes `start()` des bisherigen scheitert mit `start_failed`. Vorher behielt das ältere `isRunning` und sendete seine Befehle in die Sitzung des neueren. Ein `AusweisApp`, das mit `stop()` oder `dispose()` beendet wurde, erhält kein `Disconnected`. Ein Ablauf, den das bisherige gestartet hat, läuft im SDK weiter; rufen Sie bei Bedarf vorher `cancel()` auf.
+- README: Die Verzögerung, mit der Android den SDK-Dienst neu startet, ist korrigiert (auf einem Pixel 5 zunächst 1 Sekunde), die bekannte Einschränkung bei PIN, CAN und PUK nennt unter Android den Kotlin-String, und der Abschnitt „SDK-Update“ verlangt den Abgleich der iOS-C-Funktionen mit dem Header.
+
 ## 0.3.3
 
 Das Plugin ist jetzt auch unter Android auf einem echten Gerät geprüft. Der Code des Plugins bleibt unverändert.
