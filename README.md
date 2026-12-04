@@ -226,7 +226,7 @@ Known build limitation: with Flutter 3.41.7 and Xcode 27.2, `flutter build ios -
 
 Android specifics:
 
-- After `stop()`, the SDK terminates its own process. A `start()` directly afterwards waits up to 3 seconds for this process to end and only then binds again. Otherwise, Android would restart the service only after a delay of about 10 seconds.
+- After `stop()`, the SDK terminates its own process. A `start()` directly afterwards waits up to 3 seconds for this process to end and only then binds again. Otherwise, Android would treat the new binding as a restart of a crashed service and start it only after a delay: 1 second the first time on a Pixel 5 with Android 14; Android can lengthen the delay if this repeats.
 - Known limitation: if the plugin is attached to an activity that is already in the foreground (add-to-app with a `FlutterFragment` inserted later), the NFC reader mode switches on only after the next pause and resume. This does not occur with a regular `FlutterActivity`.
 
 ## Lifecycle and errors
@@ -246,7 +246,7 @@ Android specifics:
 - The plugin never writes commands containing secrets to the log. Logging of commands and messages is off by default (`logger:` in the constructor of `AusweisApp`). If you enable it, the plugin replaces PIN, CAN, PUK and the values of HTTP headers with `***`.
 - The plugin does not redact addresses in the log: the `tcTokenURL` in the `RUN_AUTH` command and the result address in the `AUTH` message appear in plain text. Both usually contain a session token. Logging is therefore intended for development only; do not enable it in shipped apps.
 - On Android, the plugin overwrites the character array with zeros after sending.
-- Known limitation: in Flutter, the input is captured as a Dart string and cannot be deliberately erased from memory there. This applies to every Flutter approach.
+- Known limitation: in Flutter, the input is captured as a Dart string and cannot be deliberately erased from memory there. This applies to every Flutter approach. On Android, the command also arrives at the plugin as a Kotlin string before it becomes the character array; that string cannot be erased either, so overwriting the array removes only one of several copies.
 
 ## Simulator card
 

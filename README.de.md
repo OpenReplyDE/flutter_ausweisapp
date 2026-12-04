@@ -226,7 +226,7 @@ Bekannte Einschränkung beim Bauen: Mit Flutter 3.41.7 und Xcode 27.2 schlägt `
 
 Besonderheiten unter Android:
 
-- Nach `stop()` beendet das SDK seinen eigenen Prozess. Ein `start()` direkt danach wartet bis zu 3 Sekunden, bis dieser Prozess beendet ist, und bindet erst dann neu. Sonst würde Android den Dienst erst nach einer Wartezeit von etwa 10 Sekunden neu starten.
+- Nach `stop()` beendet das SDK seinen eigenen Prozess. Ein `start()` direkt danach wartet bis zu 3 Sekunden, bis dieser Prozess beendet ist, und bindet erst dann neu. Sonst würde Android das neue Binden als Neustart eines abgestürzten Dienstes behandeln und ihn erst nach einer Wartezeit starten: auf einem Pixel 5 mit Android 14 beim ersten Mal 1 Sekunde; wiederholt sich das, kann Android die Wartezeit verlängern.
 - Bekannte Grenze: Wird das Plugin an eine Activity gehängt, die schon im Vordergrund ist (Add-to-App mit einem später eingefügten `FlutterFragment`), schaltet sich der NFC-Lesemodus erst nach dem nächsten Pausieren und Fortsetzen ein. Mit einer normalen `FlutterActivity` tritt das nicht auf.
 
 ## Lebenszyklus und Fehler
@@ -246,7 +246,7 @@ Besonderheiten unter Android:
 - Das Plugin schreibt Kommandos mit Geheimnissen nie ins Log. Das Mitschreiben von Kommandos und Nachrichten ist standardmäßig aus (`logger:` im Konstruktor von `AusweisApp`). Wenn Sie es einschalten, ersetzt das Plugin PIN, CAN, PUK und die Werte von HTTP-Headern durch `***`.
 - Adressen ersetzt das Plugin im Log nicht: Die `tcTokenURL` im Kommando `RUN_AUTH` und die Ergebnis-Adresse in der Nachricht `AUTH` stehen im Klartext da. Beide enthalten in der Regel ein Sitzungs-Token. Das Mitschreiben ist deshalb nur für die Entwicklung gedacht; schalten Sie es in ausgelieferten Apps nicht ein.
 - Unter Android überschreibt das Plugin das Zeichenfeld nach dem Senden mit Nullen.
-- Bekannte Grenze: Die Eingabe wird in Flutter als Dart-String erfasst und lässt sich dort nicht gezielt aus dem Speicher löschen. Das gilt für jeden Flutter-Weg.
+- Bekannte Grenze: Die Eingabe wird in Flutter als Dart-String erfasst und lässt sich dort nicht gezielt aus dem Speicher löschen. Das gilt für jeden Flutter-Weg. Unter Android kommt das Kommando außerdem als Kotlin-String beim Plugin an, bevor daraus das Zeichenfeld wird; auch dieser String lässt sich nicht löschen. Das Überschreiben des Zeichenfelds entfernt also nur eine von mehreren Kopien.
 
 ## Simulator-Karte
 
