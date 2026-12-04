@@ -461,12 +461,29 @@ void main() {
 
     test('a stop during a slow stop shares it and does not fail', () async {
       await transport.start();
-      slowStops(limit * 0.7);
+      // The first native stop answers when the gate opens; any further one
+      // only after 0.7 * limit, which would cross the limit behind it.
+      final gate = Completer<void>();
+      var stops = 0;
+      onCall = (call) async {
+        if (call.method == 'stop') {
+          await (++stops == 1
+              ? gate.future
+              : Future<void>.delayed(limit * 0.7));
+        }
+        return null;
+      };
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+      });
       final first = transport.stop();
-      await Future<void>.delayed(limit * 0.5);
+      await pumpEventQueue();
+      final second = transport.stop();
+      await Future<void>.delayed(limit * 0.7);
+      gate.complete();
 
-      await transport.stop();
       await first;
+      await second;
       expect(calls.where((c) => c == 'stop'), hasLength(1));
     });
 

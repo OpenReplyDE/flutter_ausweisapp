@@ -267,7 +267,9 @@ final class UnknownMessageReceived extends AusweisAppEvent {
   final String raw;
 }
 
-/// The connection to the SDK was lost. Call `start()` again to reconnect.
+/// The connection to the SDK was lost, or another `AusweisApp` took the SDK
+/// over with its `start()`. Call `start()` again to reconnect; after a
+/// takeover, this takes the SDK back from the other `AusweisApp`.
 final class Disconnected extends AusweisAppEvent {
   const Disconnected();
 }

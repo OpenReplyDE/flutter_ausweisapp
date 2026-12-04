@@ -217,7 +217,7 @@ Known build limitation: with Flutter 3.41.7 and Xcode 27.2, `flutter build ios -
 | --- | --- | --- |
 | `userInfoMessages` in `startAuthentication` and `startChangePin` (texts of the NFC dialog) | no effect | takes effect |
 | `interrupt()` (closes the NFC dialog) | sends nothing | takes effect |
-| Event `Disconnected` (connection to the SDK lost) | is reported | is not reported |
+| Event `Disconnected` (connection to the SDK lost) | is reported | reported only when another `AusweisApp` takes the SDK over (see [Lifecycle and errors](#lifecycle-and-errors)) |
 | NFC dialog | – | shown by iOS itself; its texts come through `userInfoMessages` |
 | `AusweisAppNfc.status()` | `unsupported` (no NFC adapter), `disabled` (NFC switched off) or `available` | `unsupported` or `available`, depending on whether the device can read tags; always `unsupported` on iOS 16; never `disabled`, because NFC cannot be switched off |
 | `AusweisAppNfc.openSettings()` | opens the system's NFC settings and returns `true`; `false` if the device offers no such screen | does nothing and returns `false`, without an error; iOS has no NFC setting |
@@ -231,7 +231,7 @@ Android specifics:
 
 ## Lifecycle and errors
 
-- **Only one `AusweisApp` at a time.** The SDK exists once per process. When another `AusweisApp` calls `start()`, it takes the SDK over: the one that used it before receives `Disconnected`, its `isRunning` becomes `false`, and its commands throw `AusweisAppNotRunningException`; a `start()` of it that is still running fails with `start_failed`. An `AusweisApp` that was ended with `stop()` or `dispose()` receives no `Disconnected`. The usual switch between two screens therefore works without extra steps, also with `dispose()` without `await`.
+- **Only one `AusweisApp` at a time.** The SDK exists once per process. When another `AusweisApp` calls `start()`, it takes the SDK over: the one that used it before receives `Disconnected`, its `isRunning` becomes `false`, and its commands throw `AusweisAppNotRunningException`; a `start()` of it that is still running fails with `start_failed`. An `AusweisApp` that was ended with `stop()` or `dispose()` receives no `Disconnected`. The takeover does not end a flow that the earlier one started: it keeps running in the SDK, and its further events arrive at the new `AusweisApp`. Call `cancel()` on the earlier one before, if it may still be in a flow. The usual switch between two screens therefore works without extra steps, also with `dispose()` without `await`.
 - `start()` has a timeout of 15 seconds by default and throws `AusweisAppStartException` (codes `start_failed`, `timeout`, `api_level`, `restart_required`). On iOS 16, it fails at once with `start_failed`. The first step of `start()` sets API level 3.
 - `restart_required` means that an earlier stop of the SDK has not finished for 10 seconds. The old SDK then keeps running, and the SDK can start again only after the app restarts. Ask the user to restart the app; every further `start()` fails at once with the same code. If the stop does finish later, `start()` works again.
 - `stop()` throws `AusweisAppTransportException` (code `restart_required`) if the SDK has not stopped after 10 seconds, and at once on every further call while it still has not. It waits at most 15 seconds in any case and otherwise throws `AusweisAppTransportException` (code `timeout`). If a stop is still in progress, for example after a failed `start()`, `stop()` waits for it.
